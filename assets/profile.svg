@@ -95,7 +95,7 @@
   <text x="357.6" y="246.0" class="fieldline fadein" style="animation-delay:0.46s"><tspan class="label">GitHub.Stars</tspan><tspan class="colon">: </tspan><tspan class="value">167</tspan></text>
   <text x="357.6" y="268.0" class="fieldline fadein" style="animation-delay:0.5s"><tspan class="label">GitHub.Followers</tspan><tspan class="colon">: </tspan><tspan class="value">27</tspan></text>
   <text x="357.6" y="290.0" class="fieldline fadein" style="animation-delay:0.54s"><tspan class="label">GitHub.Languages</tspan><tspan class="colon">: </tspan><tspan class="value">Swift, JavaScript, TypeScript, Python</tspan></text>
-  <text x="357.6" y="312.0" class="fieldline fadein" style="animation-delay:0.58s"><tspan class="label">GitHub.Contributions</tspan><tspan class="colon">: </tspan><tspan class="value">1,141 (2026)</tspan></text>
+  <text x="357.6" y="312.0" class="fieldline fadein" style="animation-delay:0.58s"><tspan class="label">GitHub.Contributions</tspan><tspan class="colon">: </tspan><tspan class="value">1,091 (2026)</tspan></text>
   
   <rect x="357.6" y="330.0" width="20" height="20" rx="3" fill="#16223a" stroke="#253454" stroke-width="1" class="fadein" style="animation-delay:0.64s" />
   <rect x="384.6" y="330.0" width="20" height="20" rx="3" fill="#f04b5a" stroke="#253454" stroke-width="1" class="fadein" style="animation-delay:0.665s" />
