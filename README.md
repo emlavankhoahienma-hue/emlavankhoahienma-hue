@@ -1,6 +1,4 @@
-## VanKhoa (Ace4youblade)
-
-Indie developer from Hai Phong, Vietnam. I mostly build native iOS apps (camera pipelines, on-device Vision/CoreML, Metal, system utilities) and a few desktop tools in Python and TypeScript.
+![ace4youblade terminal profile card](assets/profile.svg)
 
 ### Projects
 
@@ -13,9 +11,3 @@ Indie developer from Hai Phong, Vietnam. I mostly build native iOS apps (camera 
 | [**PhotogrammetryGuideAR**](https://github.com/emlavankhoahienma-hue/PhotogrammetryGuideAR) | Guided 6-DoF ARKit capture for non-LiDAR iPhones with stability/overlap checks and LAN streaming to PC. | Swift, ARKit |
 | [**SyncFlow**](https://github.com/emlavankhoahienma-hue/SyncFlow) | Two-way LAN file sync between iOS and desktop at original quality, no cloud server. | Swift, Python |
 | [**PotatoYT-Mini**](https://github.com/emlavankhoahienma-hue/PotatoYT-Mini) | Lightweight WebView2 YouTube mini-browser for low-end Windows PCs with always-on-top and click-through modes. | Python, WebView2, JS |
-
-### Stack
-
-- **iOS:** Swift, SwiftUI, AVFoundation, Vision, CoreML, CoreImage, Metal, ARKit, Darwin/Mach
-- **Desktop & Web:** Python, C++, TypeScript, JavaScript
-- **Build & CI:** Xcode, GitHub Actions (automated unsigned IPA builds & releases), Git

@@ -1,0 +1,48 @@
+name: Update ASCII profile card
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/generate_card.py"
+      - "assets/avatar.*"
+      - ".github/workflows/generate-card.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --no-cache-dir requests pillow numpy
+
+      - name: Generate profile card SVG
+        env:
+          GITHUB_LOGIN: emlavankhoahienma-hue
+          DISPLAY_USER: ace4youblade
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUT_PATH: assets/profile.svg
+        run: python scripts/generate_card.py
+
+      - name: Commit updated card if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets/profile.svg
+          git diff --staged --quiet || git commit -m "chore: refresh profile card"
+          git push
