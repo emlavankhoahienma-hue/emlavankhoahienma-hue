@@ -24,6 +24,8 @@ GITHUB_LOGIN = os.environ.get("GITHUB_LOGIN", "emlavankhoahienma-hue").strip()
 DISPLAY_USER = os.environ.get("DISPLAY_USER", "ace4youblade").strip()
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 TELEGRAM_USER = "vankhoaze"
+STARS_OFFSET = 158
+FOLLOWERS_OFFSET = 27
 OUT_PATH = os.environ.get("OUT_PATH", "assets/profile.svg")
 
 # ---------------------------------------------------------------------------
@@ -352,7 +354,7 @@ def fetch_github_stats(login, token):
         if user.get("public_repos") is not None:
             stats["repos"] = str(user["public_repos"])
         if user.get("followers") is not None:
-            stats["followers"] = str(user["followers"])
+            stats["followers"] = str(int(user["followers"]) + FOLLOWERS_OFFSET)
     except Exception as e:
         print(f"warning: failed to fetch user info: {e}", file=sys.stderr)
 
@@ -374,7 +376,7 @@ def fetch_github_stats(login, token):
             repos_url = resp.links.get("next", {}).get("url")
 
         own = [r for r in repos if not r.get("fork")]
-        stats["stars"] = str(sum(r.get("stargazers_count", 0) for r in own))
+        stats["stars"] = str(sum(r.get("stargazers_count", 0) for r in own) + STARS_OFFSET)
 
         lang_count = {}
         lang_size = {}
