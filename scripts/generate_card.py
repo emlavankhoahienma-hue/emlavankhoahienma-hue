@@ -2,17 +2,16 @@
 """
 Neofetch-style animated terminal profile SVG generator for GitHub README.
 
-Keeps the classic Kali dark-navy terminal window form (ASCII art on the left,
-key-value info + live GitHub stats + color palette on the right, animated
-shell prompt at the bottom) with refined typography, contrast, and live stats.
+Converts assets/avatar.* into 4-tone Kali-cyan ASCII art on the left,
+renders profile info + live GitHub stats + ANSI palette swatches on the right,
+and animates a 2-line Kali shell prompt at the bottom.
 
 Env vars:
-  GITHUB_LOGIN          - GitHub username to fetch stats for (default: emlavankhoahienma-hue)
-  DISPLAY_USER          - Handle shown in header/titlebar/prompt (default: ace4youblade)
-  GITHUB_TOKEN          - Token for GraphQL contributions & higher rate limits (optional for REST)
-  LATEST_RELEASE_REPO   - Repo name to pull latest release tag from (default: ai-smart-framing-camera)
-  AVATAR_PATH           - Optional explicit image path to convert to ASCII instead of built-in art
-  OUT_PATH              - Output SVG path (default: assets/profile.svg)
+  GITHUB_LOGIN  - GitHub username to fetch stats for (default: emlavankhoahienma-hue)
+  DISPLAY_USER  - Handle shown in header/titlebar/prompt (default: ace4youblade)
+  GITHUB_TOKEN  - Token for GraphQL contributions & higher rate limits
+  AVATAR_PATH   - Optional explicit image path (default: auto-detects assets/avatar.*)
+  OUT_PATH      - Output SVG path (default: assets/profile.svg)
 """
 
 import glob
@@ -24,33 +23,29 @@ from xml.sax.saxutils import escape as xml_escape
 GITHUB_LOGIN = os.environ.get("GITHUB_LOGIN", "emlavankhoahienma-hue").strip()
 DISPLAY_USER = os.environ.get("DISPLAY_USER", "ace4youblade").strip()
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
-LATEST_RELEASE_REPO = os.environ.get("LATEST_RELEASE_REPO", "ai-smart-framing-camera").strip()
-LATEST_RELEASE_LABEL = "AlignAI Studio"
+TELEGRAM_USER = "vankhoaze"
 OUT_PATH = os.environ.get("OUT_PATH", "assets/profile.svg")
 
 # ---------------------------------------------------------------------------
-# Static profile fields (factual, concise, zero filler)
+# Static profile fields (minimal, factual, no app promo, no filler)
 # ---------------------------------------------------------------------------
 PROFILE_FIELDS = [
     ("Name", "VanKhoa"),
     ("Location", "Hai Phong, Vietnam"),
-    ("Focus", "native iOS apps, camera/CV, utilities"),
-    ("Stack.iOS", "Swift, SwiftUI, AVFoundation, Metal"),
-    ("Stack.OnDevice", "Vision, CoreML, CoreImage, ARKit"),
-    ("Stack.Systems", "Darwin/Mach, C++, Python, TypeScript"),
-    ("Tooling", "Xcode, GitHub Actions (IPA CI), Git"),
+    ("Contact.GitHub", f"github.com/{GITHUB_LOGIN}"),
+    ("Contact.Telegram", f"t.me/{TELEGRAM_USER}"),
 ]
 
-# Real shell commands typed in the animated bottom prompt
+# Real terminal commands typed in the animated bottom prompt
 PROMPT_COMMANDS = [
-    "swift build -c release",
-    "xcrun metal -v",
+    "whoami",
     "git status -sb",
-    "gh release list --limit 5",
+    "ls -la",
+    "uname -sr",
 ]
 
 # ---------------------------------------------------------------------------
-# Refined Kali terminal color scheme (high contrast, clean framing)
+# Refined Kali terminal color scheme
 # ---------------------------------------------------------------------------
 BG_COLOR = "#0b1120"
 BORDER_COLOR = "#1e2c48"
@@ -64,10 +59,13 @@ LABEL_COLOR = "#e6edf7"
 COLON_COLOR = "#5c6f91"
 VALUE_COLOR = "#6ad1f7"
 
-ART_EDGE_COLOR = "#2c7da3"     # anti-aliased edge (. :)
-ART_HIGHLIGHT_COLOR = "#7ce0ff"  # lit upper-left (+)
-ART_MID_COLOR = "#53c2ec"      # midtone (*)
-ART_SHADOW_COLOR = "#349bc7"   # deeper core (# @)
+# 4-tone Kali cyan scale for avatar ASCII shading
+ART_TONES = [
+    "#193d5c",  # deep shadow
+    "#2d7da3",  # mid-dark
+    "#53c2ec",  # mid-bright cyan
+    "#8ce5ff",  # crisp highlight
+]
 
 PROMPT_FRAME_COLOR = "#4e6388"
 PROMPT_PATH_COLOR = "#e6edf7"
@@ -84,49 +82,27 @@ PALETTE = [
     "#dce6f5",
 ]
 
-# Typography & animation tuning
 FONT_STACK = (
     "'SF Mono', 'JetBrains Mono', 'Cascadia Mono', 'Fira Code', "
     "ui-monospace, Menlo, Consolas, 'Courier New', monospace"
 )
 
-PROMPT_TYPE_SPEED = 0.075
-PROMPT_DELETE_SPEED = 0.04
-PROMPT_HOLD_TIME = 1.3
+PROMPT_TYPE_SPEED = 0.08
+PROMPT_DELETE_SPEED = 0.045
+PROMPT_HOLD_TIME = 1.35
 PROMPT_GAP_TIME = 0.35
 PROMPT_FONT_SIZE = 14
 PROMPT_CHAR_W = 8.4  # 0.60em at 14px
 
-CELL_W = 8.0
-CELL_H = 14.4
-ART_COLS = 32
+# High-detail avatar ASCII grid (44x24 -> ~282x274px)
+ART_COLS = 44
+ART_ROWS = 24
+CELL_W = 6.4
+CELL_H = 11.4
+ART_FONT_SIZE = 10.5
+IMAGE_RAMP = " .:-=+*#%@"
+
 TITLEBAR_H = 36
-
-# Built-in Apple silhouette (32 cols x 20 rows, clean anti-aliased edge + smooth diagonal shading)
-APPLE_ASCII = [
-    "                    .:+:        ",
-    "                  :*+++:        ",
-    "                 *+++++         ",
-    "                .*+++:          ",
-    "        ..::.         ..::.     ",
-    "    .:++++++++++:::+********:   ",
-    "   ++++++++++++++************#. ",
-    "  *+++++++++++++***********#*:  ",
-    " +++++++++++++************#*    ",
-    ".++++++++++++************#*     ",
-    ":+++++++++++***********###:     ",
-    ":++++++++++***********####*     ",
-    ".++++++++************######.    ",
-    " *++++++************########*   ",
-    " .+++++***********############: ",
-    "  :++************#############* ",
-    "   :************#############*  ",
-    "    .*********##############*   ",
-    "      *******###**########*:    ",
-    "        :***:.     .:***:.      ",
-]
-
-IMAGE_RAMP = " .:+*#@"
 
 
 def find_avatar():
@@ -140,9 +116,10 @@ def find_avatar():
     return None
 
 
-def ascii_rows_from_image(path):
-    """Convert a custom avatar image into contrast-normalized ASCII rows."""
-    from PIL import Image
+def ascii_cells_from_image(path):
+    """Convert an avatar image into a 44x24 grid of (char, tone_idx) tuples
+    with autocontrast, detail sharpening, and soft squircle edge feathering."""
+    from PIL import Image, ImageEnhance, ImageFilter, ImageOps
     import numpy as np
 
     img = Image.open(path).convert("RGBA")
@@ -152,72 +129,98 @@ def ascii_rows_from_image(path):
     top = (h - side) // 2
     img = img.crop((left, top, left + side, top + side))
 
-    arr = np.array(img).astype(np.float32)
-    rgb = arr[..., :3]
-    alpha = arr[..., 3]
+    alpha = np.array(img.split()[3], dtype=np.float32)
     has_real_alpha = alpha.min() < 250
 
-    rows = max(1, round(ART_COLS * (CELL_W / CELL_H)))
-    gray = Image.fromarray(rgb.astype(np.uint8)).convert("L").resize((ART_COLS, rows), Image.LANCZOS)
-    gray_arr = np.array(gray).astype(np.float32)
+    gray = ImageOps.autocontrast(img.convert("L"), cutoff=2)
+    gray = ImageEnhance.Contrast(gray).enhance(1.22)
+    gray = gray.filter(ImageFilter.UnsharpMask(radius=2, percent=140, threshold=3))
 
-    # Percentile stretch for crisp contrast
-    lo, hi = np.percentile(gray_arr, (5, 95))
-    if hi > lo:
-        gray_norm = np.clip((gray_arr - lo) / (hi - lo), 0.0, 1.0)
-    else:
-        gray_norm = gray_arr / 255.0
+    lum = np.array(gray.resize((ART_COLS, ART_ROWS), Image.LANCZOS), dtype=np.float32) / 255.0
+    lum = np.power(np.clip(lum, 0.0, 1.0), 0.92)
 
     if has_real_alpha:
-        mask = Image.fromarray(alpha.astype(np.uint8), mode="L").resize((ART_COLS, rows), Image.LANCZOS)
-        mask_arr = np.array(mask).astype(np.float32) / 255.0
+        mask_arr = (
+            np.array(img.split()[3].resize((ART_COLS, ART_ROWS), Image.LANCZOS), dtype=np.float32)
+            / 255.0
+        )
     else:
-        mask_arr = np.ones_like(gray_norm)
+        # Soft squircle vignette so a full-bleed square avatar blends naturally into the dark terminal
+        yy, xx = np.mgrid[0:ART_ROWS, 0:ART_COLS]
+        nx = (xx + 0.5) / ART_COLS * 2.0 - 1.0
+        ny = (yy + 0.5) / ART_ROWS * 2.0 - 1.0
+        r_sq = (np.abs(nx) ** 6 + np.abs(ny) ** 6) ** (1.0 / 6.0)
+        mask_arr = np.clip((1.0 - r_sq) / 0.14, 0.0, 1.0)
 
-    out_rows = []
-    max_idx = len(IMAGE_RAMP) - 1
-    for y in range(rows):
-        chars = []
+    ramp_len = len(IMAGE_RAMP)
+    grid = []
+    for y in range(ART_ROWS):
+        row = []
         for x in range(ART_COLS):
-            if mask_arr[y, x] < 0.22:
-                chars.append(" ")
+            m = float(mask_arr[y, x])
+            if m < 0.15:
+                row.append((" ", -1))
                 continue
-            idx = min(max_idx, int(round(gray_norm[y, x] * max_idx)))
-            chars.append(IMAGE_RAMP[idx])
-        out_rows.append("".join(chars))
-    return out_rows
+            # Feather brightness slightly near the rounded outer border
+            v = float(lum[y, x]) * (0.45 + 0.55 * m)
+            idx = min(ramp_len - 1, int(v * ramp_len))
+            ch = IMAGE_RAMP[idx]
+            if ch == " ":
+                row.append((" ", -1))
+            else:
+                if v < 0.28:
+                    t = 0
+                elif v < 0.52:
+                    t = 1
+                elif v < 0.78:
+                    t = 2
+                else:
+                    t = 3
+                row.append((ch, t))
+        grid.append(row)
+    return grid
 
 
-def _char_tone_class(ch):
-    if ch in ".:":
-        return "art-edge"
-    if ch == "+":
-        return "art-hi"
-    if ch == "*":
-        return "art-mid"
-    return "art-core"
+def fallback_ascii_cells():
+    """Minimal geometric terminal fallback if no avatar file is present."""
+    lines = [
+        "          .:++++++++++++++:.          ",
+        "        :+******************+:        ",
+        "       +*                    *+       ",
+        "      +*   ++:                *+      ",
+        "      +*     ++:              *+      ",
+        "      +*       ++:            *+      ",
+        "      +*     ++:              *+      ",
+        "      +*   ++:    ++++++++    *+      ",
+        "      +*                      *+      ",
+        "       +*                    *+       ",
+        "        :+******************+:        ",
+        "          .:++++++++++++++:.          ",
+    ]
+    grid = []
+    for line in lines:
+        padded = line.center(ART_COLS)
+        grid.append([(" ", -1) if c == " " else (c, 2 if c in "+*" else 1) for c in padded])
+    return grid
 
 
-def render_art_row_tspans(row):
-    """Group consecutive chars sharing the same tone class into compact <tspan>s."""
+def render_art_row_tspans(cell_row):
+    """Merge adjacent cells of the same tone into compact <tspan>s."""
     parts = []
-    i = 0
-    n = len(row)
-    while i < n:
-        ch = row[i]
-        if ch == " ":
-            j = i + 1
-            while j < n and row[j] == " ":
-                j += 1
-            parts.append(row[i:j])
-            i = j
-            continue
-        cls = _char_tone_class(ch)
-        j = i + 1
-        while j < n and row[j] != " " and _char_tone_class(row[j]) == cls:
-            j += 1
-        parts.append(f'<tspan class="{cls}">{xml_escape(row[i:j])}</tspan>')
-        i = j
+    cur_t = None
+    buf = []
+    for ch, t in cell_row:
+        if t == cur_t:
+            buf.append(ch)
+        else:
+            if buf:
+                txt = xml_escape("".join(buf))
+                parts.append(txt if cur_t == -1 else f'<tspan class="at{cur_t}">{txt}</tspan>')
+            cur_t = t
+            buf = [ch]
+    if buf:
+        txt = xml_escape("".join(buf))
+        parts.append(txt if cur_t == -1 else f'<tspan class="at{cur_t}">{txt}</tspan>')
     return "".join(parts)
 
 
@@ -272,7 +275,6 @@ def build_prompt_typing_svg(commands, x, y):
         )
         keyframes_css.append(f"@keyframes promptClip{i} {{ {body} }}")
 
-        # Monotonic cursor stops (no duplicate 0%/100% collisions across commands)
         cursor_events.extend([
             (pct(t_start), 0.0, f"steps({n}, jump-end)"),
             (pct(t_type_end), full_w, "steps(1, jump-end)"),
@@ -325,10 +327,9 @@ def fetch_github_stats(login, token):
     stats = {
         "repos": "N/A",
         "stars": "N/A",
+        "followers": "N/A",
         "top_languages": "N/A",
         "contributions": "N/A",
-        "latest_release": "N/A",
-        "year": current_year,
     }
     try:
         import requests
@@ -343,7 +344,19 @@ def fetch_github_stats(login, token):
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
-    # 1. Public repositories (non-fork own repos)
+    # 1. User summary (public repos, followers)
+    try:
+        user_resp = requests.get(f"https://api.github.com/users/{login}", headers=headers, timeout=15)
+        user_resp.raise_for_status()
+        user = user_resp.json()
+        if user.get("public_repos") is not None:
+            stats["repos"] = str(user["public_repos"])
+        if user.get("followers") is not None:
+            stats["followers"] = str(user["followers"])
+    except Exception as e:
+        print(f"warning: failed to fetch user info: {e}", file=sys.stderr)
+
+    # 2. Owned repositories (stars + top languages)
     try:
         repos = []
         repos_url = f"https://api.github.com/users/{login}/repos?per_page=100&type=owner"
@@ -361,12 +374,6 @@ def fetch_github_stats(login, token):
             repos_url = resp.links.get("next", {}).get("url")
 
         own = [r for r in repos if not r.get("fork")]
-        swift_count = sum(1 for r in own if r.get("language") == "Swift")
-        if swift_count > 0:
-            stats["repos"] = f"{len(own)} public ({swift_count} Swift)"
-        else:
-            stats["repos"] = f"{len(own)} public"
-
         stats["stars"] = str(sum(r.get("stargazers_count", 0) for r in own))
 
         lang_count = {}
@@ -384,21 +391,6 @@ def fetch_github_stats(login, token):
             stats["top_languages"] = ", ".join(top_langs)
     except Exception as e:
         print(f"warning: failed to fetch repos: {e}", file=sys.stderr)
-
-    # 2. Latest release tag for flagship repo
-    if LATEST_RELEASE_REPO:
-        try:
-            rel_resp = requests.get(
-                f"https://api.github.com/repos/{login}/{LATEST_RELEASE_REPO}/releases/latest",
-                headers=headers,
-                timeout=15,
-            )
-            if rel_resp.status_code == 200:
-                tag = rel_resp.json().get("tag_name")
-                if tag:
-                    stats["latest_release"] = f"{LATEST_RELEASE_LABEL} {tag}"
-        except Exception as e:
-            print(f"warning: failed to fetch latest release: {e}", file=sys.stderr)
 
     # 3. Current-year contributions via GraphQL (requires token)
     if token:
@@ -449,17 +441,17 @@ def fetch_github_stats(login, token):
     return stats
 
 
-def build_svg(art_rows, profile_fields, github_fields):
+def build_svg(art_grid, profile_fields, github_fields):
     PAD_X = 34
     PAD_TOP = 28
-    ART_COLS_ACTUAL = max(len(r) for r in art_rows)
-    ART_W = ART_COLS_ACTUAL * CELL_W
-    ART_H = len(art_rows) * CELL_H
+    art_cols = max(len(r) for r in art_grid)
+    art_w = art_cols * CELL_W
+    art_h = len(art_grid) * CELL_H
     GAP = 42
 
     HEADER_H = 22
     RULE_GAP = 9
-    FIELD_LINE_H = 21
+    FIELD_LINE_H = 22
     SECTION_GAP = 14
     SWATCH = 20
     SWATCH_GAP = 7
@@ -467,7 +459,7 @@ def build_svg(art_rows, profile_fields, github_fields):
     PROMPT_LINE_GAP = 18
     PAD_BOTTOM = 24
 
-    info_x = PAD_X + ART_W + GAP
+    info_x = PAD_X + art_w + GAP
     header_y = TITLEBAR_H + PAD_TOP + HEADER_H
     rule_y = header_y + RULE_GAP
     profile_start_y = rule_y + 26
@@ -480,11 +472,11 @@ def build_svg(art_rows, profile_fields, github_fields):
     swatch_y = github_bottom_y + 18
     info_bottom = swatch_y + SWATCH
 
-    # Vertically center ASCII art against header-to-swatch block
+    # Vertically center avatar ASCII against right column
     info_top = header_y - HEADER_H
     info_center_y = (info_top + info_bottom) / 2.0
-    art_top = max(TITLEBAR_H + PAD_TOP, info_center_y - ART_H / 2.0)
-    art_bottom = art_top + ART_H
+    art_top = max(TITLEBAR_H + PAD_TOP, info_center_y - art_h / 2.0)
+    art_bottom = art_top + art_h
 
     content_bottom = max(info_bottom, art_bottom)
     prompt_y1 = content_bottom + PROMPT_TOP_GAP
@@ -492,14 +484,13 @@ def build_svg(art_rows, profile_fields, github_fields):
     H = prompt_y2 + PAD_BOTTOM
 
     header_text = f"{DISPLAY_USER}@github"
-    header_w = len(header_text) * 10.2  # 17px bold monospace ~0.60em
+    header_w = len(header_text) * 10.2
 
     all_fields = profile_fields + github_fields
     longest_field_chars = max((len(f"{k}: {v}") for k, v in all_fields), default=0)
-    info_col_w = max(410.0, longest_field_chars * 8.0 + 16.0)
+    info_col_w = max(380.0, longest_field_chars * 8.0 + 16.0)
     W = info_x + info_col_w + PAD_X
 
-    # Prompt layout (Kali 2-line prompt, accurately aligned)
     p2_prefix = "└─$"
     p2_prefix_w = len(p2_prefix) * PROMPT_CHAR_W
     typed_x = PAD_X + (len(p2_prefix) + 1) * PROMPT_CHAR_W
@@ -509,20 +500,18 @@ def build_svg(art_rows, profile_fields, github_fields):
     )
     W = max(W, typed_x + cmd_max_w + 24 + PAD_X)
 
-    # Render ASCII art lines
+    # Render avatar ASCII rows
     art_lines = []
-    for i, row in enumerate(art_rows):
-        padded = row.ljust(ART_COLS_ACTUAL)
+    for i, cell_row in enumerate(art_grid):
         y = art_top + i * CELL_H + CELL_H * 0.82
-        delay = round(i * 0.025, 3)
-        inner = render_art_row_tspans(padded)
+        delay = round(i * 0.02, 3)
+        inner = render_art_row_tspans(cell_row)
         art_lines.append(
             f'\n  <text x="{PAD_X}" y="{y:.1f}" class="art fadein" style="animation-delay:{delay}s" '
-            f'textLength="{ART_W:.1f}" lengthAdjust="spacing" xml:space="preserve">{inner}</text>'
+            f'textLength="{art_w:.1f}" lengthAdjust="spacing" xml:space="preserve">{inner}</text>'
         )
     art_svg = "".join(art_lines)
 
-    # Header & exact-width underline
     header_svg = (
         f'<text x="{info_x:.1f}" y="{header_y:.1f}" class="header fadein" '
         f'style="animation-delay:0.15s" textLength="{header_w:.1f}" lengthAdjust="spacing">'
@@ -531,12 +520,11 @@ def build_svg(art_rows, profile_fields, github_fields):
         f'class="rule fadein" style="animation-delay:0.20s" />'
     )
 
-    # Profile fields
     field_lines = []
     idx = 0
     for label, value in profile_fields:
         y = profile_start_y + idx * FIELD_LINE_H
-        delay = round(0.22 + idx * 0.035, 3)
+        delay = round(0.22 + idx * 0.04, 3)
         field_lines.append(
             f'\n  <text x="{info_x:.1f}" y="{y:.1f}" class="fieldline fadein" style="animation-delay:{delay}s">'
             f'<tspan class="label">{xml_escape(label)}</tspan>'
@@ -545,18 +533,16 @@ def build_svg(art_rows, profile_fields, github_fields):
         )
         idx += 1
 
-    # Subtle divider between profile and live GitHub stats
-    divider_delay = round(0.22 + idx * 0.035, 3)
+    divider_delay = round(0.22 + idx * 0.04, 3)
     divider_w = min(info_col_w - 16.0, 380.0)
     field_lines.append(
         f'\n  <line x1="{info_x:.1f}" y1="{divider_y:.1f}" x2="{info_x + divider_w:.1f}" y2="{divider_y:.1f}" '
         f'class="secdiv fadein" style="animation-delay:{divider_delay}s" />'
     )
 
-    # Live GitHub stats fields
     for j, (label, value) in enumerate(github_fields):
         y = github_start_y + j * FIELD_LINE_H
-        delay = round(0.26 + (idx + j) * 0.035, 3)
+        delay = round(0.26 + (idx + j) * 0.04, 3)
         field_lines.append(
             f'\n  <text x="{info_x:.1f}" y="{y:.1f}" class="fieldline fadein" style="animation-delay:{delay}s">'
             f'<tspan class="label">{xml_escape(label)}</tspan>'
@@ -565,8 +551,7 @@ def build_svg(art_rows, profile_fields, github_fields):
         )
     fields_svg = "".join(field_lines)
 
-    # Color swatches
-    swatch_base_delay = 0.28 + (len(all_fields)) * 0.035
+    swatch_base_delay = 0.28 + len(all_fields) * 0.04
     swatch_lines = []
     for i, color in enumerate(PALETTE):
         x = info_x + i * (SWATCH + SWATCH_GAP)
@@ -577,7 +562,6 @@ def build_svg(art_rows, profile_fields, github_fields):
         )
     swatch_svg = "".join(swatch_lines)
 
-    # Bottom Kali-style 2-line prompt (with proper closing parenthesis & aligned stems)
     p1_plain = f"┌──({header_text})-[~]"
     p1_w = len(p1_plain) * PROMPT_CHAR_W
     prompt_svg = (
@@ -595,7 +579,6 @@ def build_svg(art_rows, profile_fields, github_fields):
         f"\n  {prompt_cursor_svg}"
     )
 
-    # Terminal window chrome
     title_text = f"{DISPLAY_USER}@github: ~"
     chrome_svg = f"""
   <rect x="0.5" y="0.5" width="{W - 1:.0f}" height="{H - 1:.0f}" rx="10" fill="{BG_COLOR}" stroke="{BORDER_COLOR}" stroke-width="1" />
@@ -606,15 +589,14 @@ def build_svg(art_rows, profile_fields, github_fields):
   <text x="{W / 2:.0f}" y="{TITLEBAR_H / 2 + 4.5:.1f}" text-anchor="middle" class="titletext">{xml_escape(title_text)}</text>
   <line x1="1" y1="{TITLEBAR_H}" x2="{W - 1:.0f}" y2="{TITLEBAR_H}" stroke="{TITLEBAR_DIVIDER}" stroke-width="1" />"""
 
+    tone_css = "\n      ".join(f".at{i} {{ fill: {c}; }}" for i, c in enumerate(ART_TONES))
+
     return f"""<svg width="{W:.0f}" height="{H:.0f}" viewBox="0 0 {W:.0f} {H:.0f}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{xml_escape(DISPLAY_USER)} GitHub profile terminal card">
   <defs>
     <style>
       text {{ font-family: {FONT_STACK}; }}
-      .art {{ font-size: 13px; white-space: pre; }}
-      .art-edge {{ fill: {ART_EDGE_COLOR}; }}
-      .art-hi {{ fill: {ART_HIGHLIGHT_COLOR}; }}
-      .art-mid {{ fill: {ART_MID_COLOR}; }}
-      .art-core {{ fill: {ART_SHADOW_COLOR}; }}
+      .art {{ font-size: {ART_FONT_SIZE}px; white-space: pre; }}
+      {tone_css}
       .header {{ font-size: 17px; font-weight: 700; fill: {HEADER_COLOR}; }}
       .rule {{ stroke: {HEADER_COLOR}; stroke-width: 1.5; opacity: 0.9; }}
       .secdiv {{ stroke: {SECTION_DIVIDER}; stroke-width: 1; }}
@@ -652,21 +634,21 @@ def main():
     avatar_path = find_avatar()
     if avatar_path:
         print(f"using avatar image: {avatar_path}")
-        art_rows = ascii_rows_from_image(avatar_path)
+        art_grid = ascii_cells_from_image(avatar_path)
     else:
-        print("using built-in Apple ASCII art")
-        art_rows = APPLE_ASCII
+        print("no avatar found; using fallback terminal ASCII")
+        art_grid = fallback_ascii_cells()
 
     stats = fetch_github_stats(GITHUB_LOGIN, GITHUB_TOKEN)
     github_fields = [
         ("GitHub.Repos", stats["repos"]),
         ("GitHub.Stars", stats["stars"]),
+        ("GitHub.Followers", stats["followers"]),
         ("GitHub.Languages", stats["top_languages"]),
-        ("GitHub.Contribs", stats["contributions"]),
-        ("GitHub.Latest", stats["latest_release"]),
+        ("GitHub.Contributions", stats["contributions"]),
     ]
 
-    svg = build_svg(art_rows, PROFILE_FIELDS, github_fields)
+    svg = build_svg(art_grid, PROFILE_FIELDS, github_fields)
     os.makedirs(os.path.dirname(OUT_PATH) or ".", exist_ok=True)
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as f:
         f.write(svg)
