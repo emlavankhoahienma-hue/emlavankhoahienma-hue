@@ -226,7 +226,7 @@ def render_art_row_tspans(cell_row):
     return "".join(parts)
 
 
-def build_prompt_typing_svg(commands, x, y):
+def build_prompt_typing_svg(commands, x, y, start_delay=0.0):
     if not commands:
         commands = [""]
 
@@ -286,7 +286,7 @@ def build_prompt_typing_svg(commands, x, y):
 
         groups_svg.append(
             f'\n      <clipPath id="promptClip{i}">'
-            f'\n        <rect x="{x:.1f}" y="{y - 14:.1f}" width="{full_w:.1f}" height="20" class="promptClipRect{i}" />'
+            f'\n        <rect x="{x:.1f}" y="{y - 14:.1f}" width="0" height="20" class="promptClipRect{i}" />'
             f"\n      </clipPath>"
         )
 
@@ -307,7 +307,7 @@ def build_prompt_typing_svg(commands, x, y):
         )
 
     clip_anim_css = "\n      ".join(
-        f".promptClipRect{i} {{ animation: promptClip{i} {total:.3f}s infinite; }}"
+        f".promptClipRect{i} {{ animation: promptClip{i} {total:.3f}s {start_delay:.3f}s infinite both; }}"
         for i in range(len(commands))
     )
     cursor_body = " ".join(
@@ -316,9 +316,15 @@ def build_prompt_typing_svg(commands, x, y):
     )
     cursor_css = (
         f"@keyframes promptCursorMove {{ {cursor_body} }}\n      "
-        f".promptcursor {{ animation: promptCursorMove {total:.3f}s infinite, blink 1s steps(1) infinite; }}"
+        f".prompt-active {{ animation: showAt 0.01s steps(1, end) {start_delay:.3f}s both; }}\n      "
+        f".promptcursor {{ animation: promptCursorMove {total:.3f}s {start_delay:.3f}s infinite both, "
+        f"blink 1s steps(1) {start_delay:.3f}s infinite; }}"
     )
-    cursor_svg = f'<rect x="{x:.1f}" y="{y - 13:.1f}" width="8" height="16" rx="1" class="promptcursor" />'
+    cursor_svg = (
+        f'<g class="prompt-active">'
+        f'<rect x="{x:.1f}" y="{y - 13:.1f}" width="8" height="16" rx="1" class="promptcursor" />'
+        f"</g>"
+    )
 
     style = "\n      ".join(keyframes_css) + "\n      " + clip_anim_css + "\n      " + cursor_css
     return style, "".join(groups_svg), "".join(text_svg), cursor_svg, max_w
@@ -487,20 +493,12 @@ def build_svg(art_grid, profile_fields, github_fields):
 
     header_text = f"{DISPLAY_USER}@github"
     header_w = len(header_text) * 10.2
+    FIELD_CHAR_W = 7.8  # 0.60em at 13px
 
     all_fields = profile_fields + github_fields
     longest_field_chars = max((len(f"{k}: {v}") for k, v in all_fields), default=0)
-    info_col_w = max(380.0, longest_field_chars * 8.0 + 16.0)
+    info_col_w = max(380.0, longest_field_chars * FIELD_CHAR_W + 24.0)
     W = info_x + info_col_w + PAD_X
-
-    p2_prefix = "└─$"
-    p2_prefix_w = len(p2_prefix) * PROMPT_CHAR_W
-    typed_x = PAD_X + (len(p2_prefix) + 1) * PROMPT_CHAR_W
-
-    prompt_style, prompt_defs, prompt_cmd_svg, prompt_cursor_svg, cmd_max_w = build_prompt_typing_svg(
-        PROMPT_COMMANDS, typed_x, prompt_y2
-    )
-    W = max(W, typed_x + cmd_max_w + 24 + PAD_X)
 
     # Render avatar ASCII rows
     art_lines = []
@@ -514,46 +512,106 @@ def build_svg(art_grid, profile_fields, github_fields):
         )
     art_svg = "".join(art_lines)
 
+    # Sequential typewriter engine for header + info fields (types once cleanly top-to-bottom)
+    tw_css = []
+    tw_defs = []
+    tw_cursors = []
+
+    def add_typewriter(tid, x, y, text_w, n_chars, start_t, dur_t, font_h, cur_w, cur_h, cur_cls):
+        clip_end_w = text_w + 3.0
+        tw_defs.append(
+            f'\n      <clipPath id="{tid}">'
+            f'\n        <rect x="{x:.1f}" y="{y - font_h + 1:.1f}" width="0" height="{font_h + 5:.1f}" class="{tid}r" />'
+            f"\n      </clipPath>"
+        )
+        tw_css.append(
+            f"@keyframes {tid}c {{ "
+            f"0% {{ width: 0px; animation-timing-function: steps({n_chars}, jump-end); }} "
+            f"99% {{ width: {clip_end_w:.1f}px; animation-timing-function: steps(1, jump-start); }} "
+            f"100% {{ width: 640px; }} }}\n      "
+            f".{tid}r {{ animation: {tid}c {dur_t:.3f}s {start_t:.3f}s both; }}\n      "
+            f"@keyframes {tid}m {{ from {{ transform: translateX(0px); }} to {{ transform: translateX({text_w:.1f}px); }} }}\n      "
+            f".{tid}k {{ animation: {tid}m {dur_t:.3f}s steps({n_chars}, jump-end) {start_t:.3f}s both, "
+            f"typeCurVis {dur_t:.3f}s linear {start_t:.3f}s both; }}"
+        )
+        tw_cursors.append(
+            f'\n  <rect x="{x:.1f}" y="{y - cur_h + 2:.1f}" width="{cur_w}" height="{cur_h}" rx="1" class="{cur_cls} {tid}k" />'
+        )
+
+    t_cur = 0.12
+    hdr_dur = round(max(0.24, len(header_text) * 0.017), 3)
+    add_typewriter(
+        "twh", info_x, header_y, header_w, len(header_text),
+        t_cur, hdr_dur, font_h=17, cur_w=9, cur_h=17, cur_cls="hdrcursor",
+    )
+    t_cur = round(t_cur + hdr_dur + 0.04, 3)
+
+    rule_delay = t_cur
+    tw_css.append(
+        f".rule-draw {{ stroke-dasharray: {header_w:.1f}; stroke-dashoffset: {header_w:.1f}; "
+        f"animation: drawLine 0.22s ease-out {rule_delay:.3f}s forwards; }}"
+    )
     header_svg = (
-        f'<text x="{info_x:.1f}" y="{header_y:.1f}" class="header fadein" '
-        f'style="animation-delay:0.15s" textLength="{header_w:.1f}" lengthAdjust="spacing">'
+        f'<text x="{info_x:.1f}" y="{header_y:.1f}" class="header" clip-path="url(#twh)" '
+        f'textLength="{header_w:.1f}" lengthAdjust="spacing" xml:space="preserve">'
         f"{xml_escape(header_text)}</text>"
         f'\n  <line x1="{info_x:.1f}" y1="{rule_y:.1f}" x2="{info_x + header_w:.1f}" y2="{rule_y:.1f}" '
-        f'class="rule fadein" style="animation-delay:0.20s" />'
+        f'class="rule rule-draw" />'
     )
+    t_cur = round(t_cur + 0.14, 3)
 
     field_lines = []
-    idx = 0
-    for label, value in profile_fields:
+    line_num = 0
+    for idx, (label, value) in enumerate(profile_fields):
         y = profile_start_y + idx * FIELD_LINE_H
-        delay = round(0.22 + idx * 0.04, 3)
+        full_str = f"{label}: {value}"
+        n_chars = len(full_str)
+        full_w = n_chars * FIELD_CHAR_W
+        dur = round(max(0.14, min(0.36, n_chars * 0.011)), 3)
+        tid = f"tw{line_num}"
+        add_typewriter(tid, info_x, y, full_w, n_chars, t_cur, dur, font_h=13, cur_w=7, cur_h=14, cur_cls="fieldcursor")
         field_lines.append(
-            f'\n  <text x="{info_x:.1f}" y="{y:.1f}" class="fieldline fadein" style="animation-delay:{delay}s">'
+            f'\n  <text x="{info_x:.1f}" y="{y:.1f}" class="fieldline" clip-path="url(#{tid})" '
+            f'textLength="{full_w:.1f}" lengthAdjust="spacing" xml:space="preserve">'
             f'<tspan class="label">{xml_escape(label)}</tspan>'
             f'<tspan class="colon">: </tspan>'
             f'<tspan class="value">{xml_escape(value)}</tspan></text>'
         )
-        idx += 1
+        t_cur = round(t_cur + dur + 0.045, 3)
+        line_num += 1
 
-    divider_delay = round(0.22 + idx * 0.04, 3)
     divider_w = min(info_col_w - 16.0, 380.0)
+    tw_css.append(
+        f".secdiv-draw {{ stroke-dasharray: {divider_w:.1f}; stroke-dashoffset: {divider_w:.1f}; "
+        f"animation: drawLine 0.22s ease-out {t_cur:.3f}s forwards; }}"
+    )
     field_lines.append(
         f'\n  <line x1="{info_x:.1f}" y1="{divider_y:.1f}" x2="{info_x + divider_w:.1f}" y2="{divider_y:.1f}" '
-        f'class="secdiv fadein" style="animation-delay:{divider_delay}s" />'
+        f'class="secdiv secdiv-draw" />'
     )
+    t_cur = round(t_cur + 0.08, 3)
 
     for j, (label, value) in enumerate(github_fields):
         y = github_start_y + j * FIELD_LINE_H
-        delay = round(0.26 + (idx + j) * 0.04, 3)
+        full_str = f"{label}: {value}"
+        n_chars = len(full_str)
+        full_w = n_chars * FIELD_CHAR_W
+        dur = round(max(0.14, min(0.36, n_chars * 0.011)), 3)
+        tid = f"tw{line_num}"
+        add_typewriter(tid, info_x, y, full_w, n_chars, t_cur, dur, font_h=13, cur_w=7, cur_h=14, cur_cls="fieldcursor")
         field_lines.append(
-            f'\n  <text x="{info_x:.1f}" y="{y:.1f}" class="fieldline fadein" style="animation-delay:{delay}s">'
+            f'\n  <text x="{info_x:.1f}" y="{y:.1f}" class="fieldline" clip-path="url(#{tid})" '
+            f'textLength="{full_w:.1f}" lengthAdjust="spacing" xml:space="preserve">'
             f'<tspan class="label">{xml_escape(label)}</tspan>'
             f'<tspan class="colon">: </tspan>'
             f'<tspan class="value">{xml_escape(value)}</tspan></text>'
         )
-    fields_svg = "".join(field_lines)
+        t_cur = round(t_cur + dur + 0.045, 3)
+        line_num += 1
 
-    swatch_base_delay = 0.28 + len(all_fields) * 0.04
+    fields_svg = "".join(field_lines) + "".join(tw_cursors)
+
+    swatch_base_delay = round(t_cur + 0.02, 3)
     swatch_lines = []
     for i, color in enumerate(PALETTE):
         x = info_x + i * (SWATCH + SWATCH_GAP)
@@ -563,6 +621,16 @@ def build_svg(art_grid, profile_fields, github_fields):
             f'fill="{color}" stroke="#253454" stroke-width="1" class="fadein" style="animation-delay:{delay}s" />'
         )
     swatch_svg = "".join(swatch_lines)
+
+    prompt_start_delay = round(swatch_base_delay + 0.12, 3)
+    p2_prefix = "└─$"
+    p2_prefix_w = len(p2_prefix) * PROMPT_CHAR_W
+    typed_x = PAD_X + (len(p2_prefix) + 1) * PROMPT_CHAR_W
+
+    prompt_style, prompt_defs, prompt_cmd_svg, prompt_cursor_svg, cmd_max_w = build_prompt_typing_svg(
+        PROMPT_COMMANDS, typed_x, prompt_y2, start_delay=prompt_start_delay
+    )
+    W = max(W, typed_x + cmd_max_w + 24 + PAD_X)
 
     p1_plain = f"┌──({header_text})-[~]"
     p1_w = len(p1_plain) * PROMPT_CHAR_W
@@ -592,6 +660,8 @@ def build_svg(art_grid, profile_fields, github_fields):
   <line x1="1" y1="{TITLEBAR_H}" x2="{W - 1:.0f}" y2="{TITLEBAR_H}" stroke="{TITLEBAR_DIVIDER}" stroke-width="1" />"""
 
     tone_css = "\n      ".join(f".at{i} {{ fill: {c}; }}" for i, c in enumerate(ART_TONES))
+    tw_style_block = "\n      ".join(tw_css)
+    tw_defs_block = "".join(tw_defs)
 
     return f"""<svg width="{W:.0f}" height="{H:.0f}" viewBox="0 0 {W:.0f} {H:.0f}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{xml_escape(DISPLAY_USER)} GitHub profile terminal card">
   <defs>
@@ -599,13 +669,15 @@ def build_svg(art_grid, profile_fields, github_fields):
       text {{ font-family: {FONT_STACK}; }}
       .art {{ font-size: {ART_FONT_SIZE}px; white-space: pre; }}
       {tone_css}
-      .header {{ font-size: 17px; font-weight: 700; fill: {HEADER_COLOR}; }}
+      .header {{ font-size: 17px; font-weight: 700; fill: {HEADER_COLOR}; white-space: pre; }}
       .rule {{ stroke: {HEADER_COLOR}; stroke-width: 1.5; opacity: 0.9; }}
       .secdiv {{ stroke: {SECTION_DIVIDER}; stroke-width: 1; }}
-      .fieldline {{ font-size: 13px; }}
+      .fieldline {{ font-size: 13px; white-space: pre; }}
       .label {{ fill: {LABEL_COLOR}; font-weight: 700; }}
       .colon {{ fill: {COLON_COLOR}; }}
       .value {{ fill: {VALUE_COLOR}; }}
+      .hdrcursor {{ fill: {HEADER_COLOR}; }}
+      .fieldcursor {{ fill: {CURSOR_COLOR}; }}
       .titletext {{ font-size: 12.5px; fill: {TITLE_TEXT_COLOR}; }}
       .promptline {{ font-size: {PROMPT_FONT_SIZE}px; white-space: pre; }}
       .pframe {{ fill: {PROMPT_FRAME_COLOR}; font-weight: 600; }}
@@ -613,11 +685,16 @@ def build_svg(art_grid, profile_fields, github_fields):
       .ppath {{ fill: {PROMPT_PATH_COLOR}; font-weight: 700; }}
       .promptcmd {{ font-size: {PROMPT_FONT_SIZE}px; fill: {VALUE_COLOR}; white-space: pre; }}
       .promptcursor {{ fill: {CURSOR_COLOR}; }}
+      {tw_style_block}
       {prompt_style}
       .fadein {{ animation: fadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }}
       @keyframes fadeIn {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
+      @keyframes showAt {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
+      @keyframes drawLine {{ to {{ stroke-dashoffset: 0; }} }}
+      @keyframes typeCurVis {{ 0% {{ opacity: 0; }} 0.5% {{ opacity: 1; }} 99.5% {{ opacity: 1; }} 100% {{ opacity: 0; }} }}
       @keyframes blink {{ 0%, 49% {{ opacity: 1; }} 50%, 100% {{ opacity: 0; }} }}
     </style>
+    {tw_defs_block}
     {prompt_defs}
   </defs>
   {chrome_svg}
