@@ -1,55 +1,21 @@
-<div align="center">
-  <h1>Hi there, I'm Ace4youblade (VanKhoa) 👋</h1>
-  <p><strong>Software Developer • Problem Solver • Tech Explorer</strong></p>
-  <p><i>Building random cool things, experimenting with diverse tech stacks, and turning ideas into code.</i></p>
+## VanKhoa (Ace4youblade)
 
-  <p>
-    <a href="https://github.com/emlavankhoahienma-hue">
-      <img src="https://hits.sh/github.com/emlavankhoahienma-hue.svg?style=flat-square&label=PROFILE+VIEWS&color=8a2be2" alt="Profile Views" />
-    </a>
-  </p>
-</div>
+Indie developer from Hai Phong, Vietnam. I mostly build native iOS apps (camera pipelines, on-device Vision/CoreML, Metal, system utilities) and a few desktop tools in Python and TypeScript.
 
----
+### Projects
 
-### 🚀 About Me
-- 💻 **What I do:** I love writing code across different platforms, exploring new frameworks, and building practical tools.
-- 🎯 **Mindset:** Tech-agnostic. Language is just a tool; solving problems and creating great software is what matters.
-- 🔬 **Interests:** Systems programming, application development, AI/ML tinkering, automation tools, and performance hacking.
-- ⚡ **Fun fact:** I enjoy jumping between completely different tech stacks just to see how things work under the hood.
+| Project | Description | Stack |
+| --- | --- | --- |
+| [**AlignAI Studio**](https://github.com/emlavankhoahienma-hue/ai-smart-framing-camera) ([site](https://emlavankhoahienma-hue.github.io/ai-smart-framing-camera/)) | iOS 17+ camera & photo editor with on-device CoreML framing guidance, 48MP/RAW capture, manual controls, and film simulation. | Swift, Metal, CoreML, C++ |
+| [**DevHardware**](https://github.com/emlavankhoahienma-hue/DevHardware) | Real-time iOS hardware inspector for CPU, Mach memory pressure, thermal state, Metal GPU capabilities, and network interfaces. | Swift, Darwin/Mach, Metal |
+| [**PureLibrary**](https://github.com/emlavankhoahienma-hue/PureLibrary) | On-device iOS photo culler and storage cleaner with blur detection and full-screen inspection. | SwiftUI, Vision, CoreML |
+| [**SafeRedact**](https://github.com/emlavankhoahienma-hue/SafeRedact) | On-device iOS privacy tool for Vision-based PII redaction, lossless EXIF/GPS scrubbing, and batch watermarking. | SwiftUI, Vision, CoreImage |
+| [**PhotogrammetryGuideAR**](https://github.com/emlavankhoahienma-hue/PhotogrammetryGuideAR) | Guided 6-DoF ARKit capture for non-LiDAR iPhones with stability/overlap checks and LAN streaming to PC. | Swift, ARKit |
+| [**SyncFlow**](https://github.com/emlavankhoahienma-hue/SyncFlow) | Two-way LAN file sync between iOS and desktop at original quality, no cloud server. | Swift, Python |
+| [**PotatoYT-Mini**](https://github.com/emlavankhoahienma-hue/PotatoYT-Mini) | Lightweight WebView2 YouTube mini-browser for low-end Windows PCs with always-on-top and click-through modes. | Python, WebView2, JS |
 
----
+### Stack
 
-### 🛠 Tech & Tools I Tinker With
-
-**Languages:**  
-`Python` • `JavaScript / TypeScript` • `Swift` • `C / C++` • `Shell / Bash` • `HTML / CSS`
-
-**Ecosystems & Frameworks:**  
-`Node.js` • `React / Modern Web` • `Mobile & Native Apps` • `APIs & Backends` • `Machine Learning Tools`
-
-**Tools & Environment:**  
-`Git & GitHub` • `Linux / macOS` • `Docker` • `VS Code / Xcode` • `CI/CD Automation`
-
----
-
-### 📊 GitHub Activity & Real-time Stats
-
-<div align="center">
-  <img height="165em" src="https://github-readme-stats.vercel.app/api?username=emlavankhoahienma-hue&show_icons=true&theme=github_dark&hide_border=true&bg_color=0D1117&title_color=58A6FF&icon_color=58A6FF&text_color=C9D1D9" alt="GitHub Stats" />
-  <img height="165em" src="https://github-readme-stats.vercel.app/api/top-langs/?username=emlavankhoahienma-hue&layout=compact&theme=github_dark&hide_border=true&bg_color=0D1117&title_color=58A6FF&text_color=C9D1D9" alt="Top Languages" />
-</div>
-
-<br>
-
-<div align="center">
-  <img src="https://github-readme-streak-stats.herokuapp.com/?user=emlavankhoahienma-hue&theme=github_dark&hide_border=true&background=0D1117&ring=58A6FF&fire=58A6FF&currStreakNum=C9D1D9" alt="GitHub Streak" />
-</div>
-
----
-
-<div align="center">
-  <p><sub>"Always be curious. Keep building, breaking, and learning."</sub></p>
-</div>
-
-- **Official Website (Align Studio / AI Compose):** https://emlavankhoahienma-hue.github.io/ai-smart-framing-camera/
+- **iOS:** Swift, SwiftUI, AVFoundation, Vision, CoreML, CoreImage, Metal, ARKit, Darwin/Mach
+- **Desktop & Web:** Python, C++, TypeScript, JavaScript
+- **Build & CI:** Xcode, GitHub Actions (automated unsigned IPA builds & releases), Git
